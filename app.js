@@ -567,11 +567,16 @@ async function viewSession(main) {
         if (alt && alt.transcript) onPhrase(alt.transcript);
       }
     };
+    let failures = 0;
     rec.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      const fatal = e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture' || e.error === 'language-not-supported';
+      if (e.error !== 'no-speech' && e.error !== 'aborted') failures += 1;
+      if (fatal || failures >= 3) {
         stopRecognizer();
         renderActionbar();
-        toast('لم يُسمح باستخدام الميكروفون — يمكنك المس أي كلمة لكشفها.');
+        toast(e.error === 'not-allowed' || e.error === 'service-not-allowed'
+          ? 'لم يُسمح باستخدام الميكروفون — يمكنك المس أي كلمة لكشفها.'
+          : 'تعذّر الاستماع الآن — يمكنك المس أي كلمة لكشفها، أو إعادة المحاولة.');
       }
     };
     rec.onend = () => {
