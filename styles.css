@@ -499,5 +499,8 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
 
 @media (max-width: 420px) {
   .brand__tag { display: none; }
-  .grid--3 { grid-template-columns: 1fr; }
+  .grid--3 { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { padding: 12px 6px; }
+  .stat__num { font-size: 20px; }
+  .stat__lbl { font-size: 10.5px; }
 }
