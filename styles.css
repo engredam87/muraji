@@ -241,7 +241,7 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
 .mrow {
   font-family: var(--page-font), serif;
   font-size: var(--fs);
-  line-height: 1.62;
+  line-height: 1.5;
   flex: 1 1 0; min-height: 0;
   display: flex; align-items: center;
   color: var(--ink);
@@ -249,7 +249,7 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
   direction: rtl;
   padding: 0 2px;
 }
-.mrow--words { white-space: nowrap; }
+.mrow--words { white-space: nowrap; justify-content: space-between; }
 .mrow--center { text-align: center; text-align-last: center; justify-content: center; }
 .mrow--empty { flex: 0 0 0; height: 0; padding: 0; overflow: hidden; color: transparent; }
 .mrow--band, .mrow--basmala { text-align: center; text-align-last: center; }

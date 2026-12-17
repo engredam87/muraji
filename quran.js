@@ -300,11 +300,11 @@ export function fitPage(host, page) {
 
   const byWidth = (width / widest) * 100 * 0.995;
   const visibleRows = host.querySelectorAll('.mrow:not(.mrow--empty)').length || LINES_PER_PAGE;
-  const byHeight = (height / visibleRows) / 1.62;
+  const byHeight = (height / visibleRows) / 1.5;
   const size = Math.max(10, Math.min(byWidth, byHeight));
   host.style.setProperty('--fs', size.toFixed(2) + 'px');
 
   for (const r of rows) {
-    r.classList.toggle('mrow--center', r.scrollWidth / width < 0.66);
+    r.classList.toggle('mrow--center', r.scrollWidth / width < 0.42);
   }
 }
