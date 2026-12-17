@@ -566,6 +566,7 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
 [data-theme="night"] .sheet-backdrop { background: rgba(0, 0, 0, .62); }
 [data-theme="night"] .toast { background: #f4eee2; color: #0b100e; }
 [data-theme="night"] .score-ring::before { border-color: var(--line); }
+[data-theme="night"] .score-ring { background: conic-gradient(var(--green) calc(var(--score) * 1%), var(--line) 0); }
 
 /* ---------- انتقال الصفحة بالسحب ---------- */
 @keyframes swipeFromLeft { from { transform: translateX(-7%); opacity: .35; } }
