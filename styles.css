@@ -450,6 +450,7 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
   margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--green-soft);
   color: var(--green); font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px;
 }
+.range-summary[hidden] { display: none; }
 
 /* ---------- التنبيه ---------- */
 
