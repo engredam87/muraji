@@ -128,7 +128,7 @@ export async function getPage(pageNumber) {
 
 async function loadPage(n) {
   const [data, family, chapters, basmala] = await Promise.all([
-    fetchJSON(`/verses/by_page/${n}?words=true&word_fields=code_v1,line_number&per_page=all&fields=text_uthmani`),
+    fetchJSON(`/verses/by_page/${n}?words=true&word_fields=code_v1,line_number,text_uthmani&per_page=all&fields=text_uthmani`),
     loadPageFont(n),
     getChapters(),
     getBasmala(),
@@ -245,7 +245,8 @@ export function renderMushaf(host, page, options = {}) {
         const span = el('span', 'w' + (w.end ? ' w--end' : ''), w.code);
         span.dataset.vk = w.vk;
         span.dataset.pos = w.pos;
-        if (w.text) span.title = w.text;
+        // نص الكلمة يُحفظ في data-* لمطابقة السماع، ولا يظهر في التلميح داخل وضع الإخفاء
+        if (w.text) { span.dataset.w = w.text; if (opts.mode !== 'hide') span.title = w.text; }
         frag.appendChild(span);
       });
       rowEl.appendChild(frag);

@@ -5,6 +5,7 @@ import {
   getPage, getChapters, getJuzs, getJuzStartPages, renderMushaf, fitPage,
   toArabicDigits, PAGES_TOTAL, JUZ_NAMES,
 } from './quran.js';
+import { advance, normalizeArabic } from './listen.js';
 
 /* ---------- تخزين محلي ---------- */
 const store = {
@@ -24,7 +25,18 @@ const state = {
   host: null,
   pageData: null,
   swipeDir: 0,
+  rec: null,
+  listening: false,
 };
+
+/* إيقاف أي استماع جارٍ (يُنادى عند تغيير الشاشة أو الصفحة) */
+function stopRecognizer() {
+  if (state.rec) {
+    try { state.rec.onresult = null; state.rec.onerror = null; state.rec.onend = null; state.rec.stop(); } catch {}
+    state.rec = null;
+  }
+  state.listening = false;
+}
 
 const I = {
   home: '<path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -178,7 +190,7 @@ async function viewHome(main) {
     <div class="wrap">
       <section class="hero">
         <h1>راجِع حفظك، صفحة بصفحة</h1>
-        <p>تسميع على رسم مصحف المدينة النبوية: تُخفي الصفحة وتتلو من حفظك، ثم تكشفها وتعلّم ما أخطأت فيه، ويُسجَّل لك تقدّمك.</p>
+        <p>تسميع على رسم مصحف المدينة النبوية: تُخفى الصفحة وتتلو من حفظك، فيظهر كل كلمة يسمعها من تسميعك، ثم تكشفها وتعلّم ما أخطأت فيه، ويُسجَّل لك تقدّمك.</p>
         <div class="hero__actions">
           <a class="btn" href="#/tasmee3">${icon('mic')} ابدأ تسميع</a>
           <a class="btn btn--ghost" href="#/mushaf">${icon('book')} تصفّح المصحف</a>
@@ -225,7 +237,7 @@ async function viewHome(main) {
       <div class="section-title"><h2>كيف يعمل التسميع</h2></div>
       <div class="grid grid--3">
         <div class="card"><b>١ — اختر النطاق</b><p class="muted" style="margin:6px 0 0;font-size:13px">سورة كاملة، أو جزء، أو صفحة محددة تريد مراجعتها.</p></div>
-        <div class="card"><b>٢ — اتلُ من حفظك</b><p class="muted" style="margin:6px 0 0;font-size:13px">تُعرض الصفحة بلا نص. إن توقفت، المس الكلمة لتكشفها.</p></div>
+        <div class="card"><b>٢ — اتلُ من حفظك</b><p class="muted" style="margin:6px 0 0;font-size:13px">الصفحة بلا نص. شغّل الاستماع ليظهر كل كلمة يسمعها، أو المس الكلمة لتكشفها.</p></div>
         <div class="card"><b>٣ — راجع وعلّم</b><p class="muted" style="margin:6px 0 0;font-size:13px">اكشف الصفحة، المس كل كلمة أخطأت فيها، ويُحسب لك إتقانك.</p></div>
       </div>
 
@@ -454,7 +466,7 @@ async function viewTasmee3(main, params) {
 function startSession(from, to) {
   state.session = {
     from, to, page: from, phase: 'recite',
-    hints: 0, hintSet: new Set(),
+    hints: 0, hintSet: new Set(), heardKeys: new Set(),
     errors: [], words: 0,
     startedAt: Date.now(),
     visited: new Set(),
@@ -464,6 +476,7 @@ function startSession(from, to) {
 }
 
 async function viewSession(main) {
+  stopRecognizer();
   const s = state.session;
   if (!s) { location.hash = '#/tasmee3'; return; }
 
@@ -499,25 +512,106 @@ async function viewSession(main) {
     s.words += data.wordCount;
   }
 
+  /* ---------- الاستماع: كل كلمة يسمعها تظهر في مكانها ---------- */
+  const hear = { els: [], words: [], cursor: 0 };
+  const keyOf = (el) => el.dataset.vk + ':' + el.dataset.pos;
+  const isMarker = (el) => el.classList.contains('w--end');
+  const heardCount = () => hear.els.reduce((n, el) => n + (el.classList.contains('heard') && !isMarker(el) ? 1 : 0), 0);
+  const wordsCount = () => hear.els.reduce((n, el) => n + (isMarker(el) ? 0 : 1), 0);
+
+  const syncHeard = () => {
+    hear.cursor = 0;
+    hear.els.forEach((el, i) => {
+      if (s.heardKeys.has(keyOf(el))) { el.classList.add('heard'); hear.cursor = i + 1; }
+    });
+  };
+
+  const refreshHint = () => {
+    const hint = document.getElementById('listenHint');
+    if (!hint) return;
+    hint.textContent = state.listening
+      ? `يسمعك الآن… ظهر ${num(heardCount())} من ${num(wordsCount())} كلمة`
+      : 'شغّل الاستماع ليظهر ما تتلوه، أو المس أي كلمة لكشفها';
+  };
+
+  const onPhrase = (text) => {
+    if (s.phase !== 'recite' || !hear.els.length) return;
+    const { cursor, revealedTo } = advance(hear.words, hear.cursor, text);
+    if (revealedTo < hear.cursor) return;
+    for (let i = hear.cursor; i <= revealedTo; i++) {
+      hear.els[i].classList.add('heard');
+      s.heardKeys.add(keyOf(hear.els[i]));
+    }
+    hear.cursor = cursor;
+    refreshHint();
+    if (wordsCount() && heardCount() >= wordsCount()) {
+      stopRecognizer();
+      renderActionbar();
+      toast('ظهرت الصفحة كاملة بما سمعته — راجعها الآن');
+    }
+  };
+
+  const startListening = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('متصفحك لا يدعم الاستماع للتسميع — المس أي كلمة لكشفها.'); return; }
+    stopRecognizer();
+    let rec;
+    try { rec = new SR(); } catch { toast('تعذّر تشغيل الميكروفون على هذا المتصفح.'); return; }
+    rec.lang = 'ar-SA';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    rec.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const alt = e.results[i][0];
+        if (alt && alt.transcript) onPhrase(alt.transcript);
+      }
+    };
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        stopRecognizer();
+        renderActionbar();
+        toast('لم يُسمح باستخدام الميكروفون — يمكنك المس أي كلمة لكشفها.');
+      }
+    };
+    rec.onend = () => {
+      if (!state.listening || state.rec !== rec) return;
+      setTimeout(() => { if (state.listening && state.rec === rec) { try { rec.start(); } catch {} } }, 300);
+    };
+    state.rec = rec;
+    state.listening = true;
+    try { rec.start(); } catch { stopRecognizer(); toast('تعذّر بدء الاستماع على هذا المتصفح.'); return; }
+    renderActionbar();
+  };
+
+  const stopListening = () => { stopRecognizer(); renderActionbar(); };
+
   const draw = () => {
     renderMushaf(host, data, { mode: s.phase === 'recite' ? 'hide' : 'review', interactive: true });
     markSwipeIn(host);
     host.dataset.interactive = 'true';
-    // إعادة تعليم الأخطاء المحفوظة لهذه الصفحة
+    hear.els = [...host.querySelectorAll('.w')];
+    hear.words = hear.els.map(el => isMarker(el) ? '\u0000' : normalizeArabic(el.dataset.w || el.title || el.textContent));
+    // إعادة تعليم الأخطاء والتلميحات والكلمات المسموعة لهذه الصفحة
     host.querySelectorAll('.w').forEach(w => {
-      const key = w.dataset.vk + ':' + w.dataset.pos;
+      const key = keyOf(w);
       if (s.errors.some(e => e.key === key)) w.classList.add('err');
       if (s.hintSet.has(key)) w.classList.add('peek');
     });
+    syncHeard();
     renderActionbar();
   };
 
   const renderActionbar = () => {
     const bar = document.getElementById('actionbar');
     if (s.phase === 'recite') {
-      bar.innerHTML = `<button class="btn" id="revealBtn">${icon('check')} أظهر الصفحة للمراجعة</button>
-        <span class="actionbar__hint">اتلُ من حفظك، وإن توقفت المس أي كلمة لكشفها</span>`;
-      bar.querySelector('#revealBtn').addEventListener('click', () => { s.phase = 'review'; draw(); });
+      const live = state.listening;
+      bar.innerHTML = `<button class="btn${live ? ' btn--live' : ''}" id="listenBtn">${icon('mic')}<span>${live ? 'أوقف الاستماع' : 'استمع لتسميعي'}</span></button>
+        <button class="btn btn--ghost" id="revealBtn">${icon('check')} أظهر الصفحة</button>
+        <span class="actionbar__hint" id="listenHint"></span>`;
+      bar.querySelector('#listenBtn').addEventListener('click', () => { state.listening ? stopListening() : startListening(); });
+      bar.querySelector('#revealBtn').addEventListener('click', () => { stopRecognizer(); s.phase = 'review'; draw(); });
+      refreshHint();
     } else {
       const more = s.page < s.to;
       bar.innerHTML = `<button class="btn" id="finishBtn">${icon('check')} ${more ? 'أنهِ الصفحة وانتقل' : 'أنهِ التسميع'}</button>
@@ -689,6 +783,7 @@ function parseHash() {
 
 async function route() {
   window.onkeydown = null;
+  stopRecognizer();
   const { parts, params } = parseHash();
   const view = parts[0] || '';
   let main;
@@ -721,5 +816,6 @@ window.addEventListener('resize', () => {
 });
 
 applyTheme();
+window.addEventListener('pagehide', stopRecognizer);
 window.addEventListener('hashchange', route);
 route();

@@ -306,7 +306,10 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
 
 /* ---------- وضع التسميع ---------- */
 
-.mushaf[data-mode="hide"] .w { color: transparent; }
+/* الكلمات التي يسمعها التطبيق تظهر في مكانها أثناء التسميع */
+.mushaf[data-mode="hide"] .w { color: transparent; transition: color .22s ease; }
+.mushaf[data-mode="hide"] .w.heard { color: var(--ink); }
+.mushaf[data-mode="hide"] .w.heard.w--end { color: var(--gold); }
 .mushaf[data-mode="hide"] .w--end { color: transparent; }
 .mushaf[data-mode="hide"] .mrow--words { box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--gold) 22%, transparent); }
 .mushaf[data-mode="hide"] .w.peek { color: var(--amber); }
@@ -349,6 +352,14 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
 }
 .actionbar .btn { flex: 1; max-width: 320px; }
 .actionbar__hint { font-size: 12px; color: var(--muted); text-align: center; }
+
+/* زر الاستماع أثناء العمل */
+.btn--live::after {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
+  animation: listenPulse 1.3s ease-in-out infinite;
+}
+@keyframes listenPulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .btn--live::after { animation: none; opacity: .9; } }
 
 .progressbar { height: 6px; border-radius: 999px; background: var(--paper-2); overflow: hidden; }
 .progressbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--green), var(--gold)); border-radius: 999px; transition: width .3s; }
@@ -503,7 +514,9 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
   main { padding-bottom: 104px; }
   .grid--3 { grid-template-columns: 1fr 1fr; }
   .hero { border-radius: 20px; }
-  .actionbar { position: fixed; inset-inline: 0; bottom: 58px; margin: 0; border-radius: 0; border-inline: 0; }
+  .actionbar { position: fixed; inset-inline: 0; bottom: 58px; margin: 0; border-radius: 0; border-inline: 0; flex-wrap: wrap; }
+  .actionbar .btn { flex: 1 1 0; min-width: 0; max-width: none; font-size: 14px; padding: 11px 10px; white-space: nowrap; }
+  .actionbar__hint { flex: 1 1 100%; }
   .session-main { padding-bottom: 150px; }
   /* قائمة السور تبقى قصيرة بما يكفي لتظهر أزرار البدء فوق الشريط السفلي */
   .surah-list--picker { max-height: max(180px, calc(100dvh - 420px)); }
