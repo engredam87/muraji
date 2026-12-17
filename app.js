@@ -468,6 +468,7 @@ function startSession(from, to) {
     from, to, page: from, phase: 'recite',
     hints: 0, hintSet: new Set(), heardKeys: new Set(),
     errors: [], words: 0,
+    pageData: new Map(),
     startedAt: Date.now(),
     visited: new Set(),
   };
@@ -511,6 +512,13 @@ async function viewSession(main) {
     s.visited.add(s.page);
     s.words += data.wordCount;
   }
+  // نحتفظ بكلمات كل صفحة مررنا بها لنعرف في النهاية ما سُمع وما فات
+  if (!s.pageData.has(s.page)) {
+    s.pageData.set(s.page, data.verses.map(v => ({
+      vk: v.key, surah: v.surah, ayah: v.ayah,
+      words: v.words.filter(w => !w.end).map(w => w.vk + ':' + w.pos),
+    })));
+  }
 
   /* ---------- الاستماع: كل كلمة يسمعها تظهر في مكانها ---------- */
   const hear = { els: [], words: [], cursor: 0 };
@@ -522,7 +530,11 @@ async function viewSession(main) {
   const syncHeard = () => {
     hear.cursor = 0;
     hear.els.forEach((el, i) => {
-      if (s.heardKeys.has(keyOf(el))) { el.classList.add('heard'); hear.cursor = i + 1; }
+      const known = s.heardKeys.has(keyOf(el));
+      // علامة الآية تظهر تلقائيًا إذا سُمعت الكلمة التي قبلها
+      const prevHeard = i > 0 && hear.els[i - 1].classList.contains('heard');
+      if (known || (isMarker(el) && prevHeard)) el.classList.add('heard');
+      if (known) hear.cursor = i + 1;
     });
   };
 
@@ -540,7 +552,7 @@ async function viewSession(main) {
     if (revealedTo < hear.cursor) return;
     for (let i = hear.cursor; i <= revealedTo; i++) {
       hear.els[i].classList.add('heard');
-      s.heardKeys.add(keyOf(hear.els[i]));
+      if (!isMarker(hear.els[i])) s.heardKeys.add(keyOf(hear.els[i]));
     }
     hear.cursor = cursor;
     refreshHint();
@@ -660,52 +672,103 @@ async function viewSession(main) {
 
 function finishSession(main) {
   const s = state.session;
-  const words = Math.max(1, s.words);
-  const penalty = s.errors.length + s.hints * 0.3;
-  const score = Math.max(0, Math.min(100, Math.round(100 * (1 - penalty / words))));
 
-  const sessions = store.get('sessions', []);
+  /* كل رقم في هذه الشاشة يأتي من الاستماع نفسه:
+     كلمات الصفحات التي مرّ بها، وما سُمع منها فعلًا. */
+  let total = 0;
+  const missed = [];
+  for (const [page, verses] of s.pageData) {
+    for (const v of verses) {
+      total += v.words.length;
+      const missing = v.words.filter(k => !s.heardKeys.has(k)).length;
+      if (missing) missed.push({ vk: v.vk, surah: v.surah, ayah: v.ayah, page, missing, words: v.words.length });
+    }
+  }
+  const heard = Math.min(total, s.heardKeys.size);
+  const markedHeard = s.errors.filter(e => s.heardKeys.has(e.key)).length;
+  const missedCount = Math.max(0, total - heard);
+  const accuracy = total ? Math.max(0, Math.round((100 * (heard - markedHeard)) / total)) : 0;
+  const heardPct = total ? Math.round((100 * heard) / total) : 0;
+  const usedMic = heard > 0;
+  const pages = [...s.pageData.keys()].sort((a, b) => a - b);
+
   const record = {
     id: 'S' + Date.now(),
     at: Date.now(),
     from: s.from, to: s.to,
-    pages: s.to - s.from + 1,
-    words: s.words,
+    pages: pages.length || (s.to - s.from + 1),
+    words: total,
+    heard,
+    missed: missedCount,
+    marked: markedHeard,
     hints: s.hints,
     errors: s.errors.map(e => ({ vk: e.vk, page: e.page })),
-    score,
+    score: accuracy,
   };
+  const sessions = store.get('sessions', []);
   sessions.unshift(record);
   store.set('sessions', sessions.slice(0, 200));
   store.set('last', { page: s.to, juz: 1, at: Date.now() });
   state.session = null;
 
-  const byVerse = new Map();
-  for (const e of record.errors) byVerse.set(e.vk, (byVerse.get(e.vk) || 0) + 1);
+  const verdict = !usedMic ? 'لم يُسمع شيء'
+    : accuracy >= 95 ? 'تسميع متقن'
+    : accuracy >= 80 ? 'جيد، وبقيت مواضع'
+    : accuracy >= 50 ? 'نصف الصفحة يحتاج إعادة'
+    : 'أكثر الصفحة لم يُسمع';
+
+  const markedByVerse = new Map();
+  for (const e of s.errors) if (s.heardKeys.has(e.key)) markedByVerse.set(e.vk, (markedByVerse.get(e.vk) || 0) + 1);
+
+  const verseRow = (vk, note, cls) => {
+    const [sn, ay] = vk.split(':');
+    return `<div class="missrow ${cls}">
+      <span class="missrow__where">سورة ${surahName(sn)} <span class="missrow__dash">—</span> الآية <b class="ayahnum">${num(ay)}</b></span>
+      <span class="missrow__n">${note}</span>
+    </div>`;
+  };
 
   main.innerHTML = `<div class="wrap wrap--narrow">
     <div class="card result">
-      <div class="score-ring" style="--score:${score}"><b>${num(score)}٪</b><span>إتقان</span></div>
-      <h2>تمّ التسميع</h2>
-      <p class="muted" style="margin:0 0 6px">
-        ${num(record.pages)} ${record.pages === 1 ? 'صفحة' : 'صفحات'} •
-        ${num(record.words)} كلمة •
-        ${num(record.errors.length)} خطأ •
-        ${num(record.hints)} تلميح
+      <div class="score-ring" style="--score:${accuracy}"><b>${num(accuracy)}٪</b><span>الدقة</span></div>
+      <h2>${verdict}</h2>
+      <p class="muted" style="margin:0 0 10px">
+        ${usedMic
+          ? `ظهر من تسميعك ${num(heard)} كلمة من ${num(total)} في ${num(record.pages)} ${record.pages === 1 ? 'صفحة' : 'صفحات'} مررت بها.`
+          : 'لم يصل صوت إلى التطبيق في هذه الجلسة، فلا يوجد ما يُقاس.'}
       </p>
-      ${byVerse.size ? `<div class="mistakes">
-        <div class="muted" style="margin-bottom:8px">المواضع التي تحتاج مراجعة</div>
-        ${[...byVerse.entries()].sort((a, b) => b[1] - a[1]).map(([vk, n]) => `
-          <div class="mistakes__item">
-            <span class="mistakes__where">سورة ${surahName(vk.split(':')[0])}
-              <span class="mistakes__dash">—</span>
-              <span class="mistakes__ayahlbl">الآية</span>
-              <b class="ayahnum">${num(vk.split(':')[1])}</b>
-            </span>
-            <span class="mistakes__n">${num(n)} ${n === 1 ? 'كلمة' : 'كلمات'}</span>
-          </div>`).join('')}
-      </div>` : '<p class="muted" style="margin-top:10px">لا أخطاء مسجّلة. أحسنت.</p>'}
-      <div style="display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap">
+      <div class="heardbar"><i style="width:${heardPct}%"></i></div>
+      <div class="heardbar__legend"><span>سُمع ${num(heard)}</span><span>فاتك ${num(missedCount)}</span></div>
+
+      <div class="grid grid--3" style="margin-top:16px">
+        <div class="card stat"><div class="stat__num">${num(record.pages)}</div><div class="stat__lbl">صفحة</div></div>
+        <div class="card stat"><div class="stat__num">${num(total)}</div><div class="stat__lbl">كلمة في الصفحات</div></div>
+        <div class="card stat"><div class="stat__num">${num(heard)}</div><div class="stat__lbl">كلمة سُمعت</div></div>
+        <div class="card stat"><div class="stat__num">${num(missedCount)}</div><div class="stat__lbl">كلمة فاتتك</div></div>
+        <div class="card stat"><div class="stat__num">${num(markedHeard)}</div><div class="stat__lbl">علّمتها خطأً</div></div>
+        <div class="card stat"><div class="stat__num">${num(s.hints)}</div><div class="stat__lbl">تلميح</div></div>
+      </div>
+
+      <p class="muted" style="margin:14px 0 0;font-size:12px">
+        الدقة = (الكلمات التي سُمعت − ما علّمته خطأً) ÷ كل كلمات الصفحات التي مررت بها.
+        ما لم يُسمع يُحسب عليك، ولا يُضاف شيء من خارج التسميع.
+      </p>
+
+      ${missed.length ? `<div class="section-title" style="margin-top:20px"><h2>المواضع التي فاتتك</h2><span>بترتيب الأكثر فواتًا</span></div>
+        <div class="misslist">
+          ${missed.sort((a, b) => b.missing - a.missing).slice(0, 8).map(v =>
+            verseRow(v.vk, `فاتك ${num(v.missing)} من ${num(v.words)}`, 'missrow--missed')).join('')}
+        </div>
+        ${missed.length > 8 ? `<p class="muted" style="margin:6px 0 0">و${num(missed.length - 8)} موضعًا آخر.</p>` : ''}`
+      : `<p class="muted" style="margin-top:16px">سُمعت كل كلمات الصفحات التي مررت بها.</p>`}
+
+      ${markedByVerse.size ? `<div class="section-title" style="margin-top:20px"><h2>كلمات علّمتها خطأً</h2><span>بعد الكشف</span></div>
+        <div class="misslist">
+          ${[...markedByVerse.entries()].sort((a, b) => b[1] - a[1]).map(([vk, n]) =>
+            verseRow(vk, `${num(n)} ${n === 1 ? 'كلمة' : 'كلمات'}`, 'missrow--marked')).join('')}
+        </div>` : ''}
+
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap">
         <a class="btn" href="#/tasmee3">${icon('mic')} جلسة جديدة</a>
         <a class="btn btn--ghost" href="#/mushaf/${record.to}">${icon('book')} افتح الصفحة</a>
         <a class="btn btn--ghost" href="#/progress">${icon('chart')} تقدّمي</a>
@@ -750,7 +813,7 @@ async function viewProgress(main) {
   body.innerHTML = `<div class="grid grid--3">
       <div class="card stat"><div class="stat__num">${num(sessions.length)}</div><div class="stat__lbl">جلسة</div></div>
       <div class="card stat"><div class="stat__num">${num(pages.size)}</div><div class="stat__lbl">صفحة</div></div>
-      <div class="card stat"><div class="stat__num">${sessions.length ? num(avg) + '٪' : '—'}</div><div class="stat__lbl">متوسط الإتقان</div></div>
+      <div class="card stat"><div class="stat__num">${sessions.length ? num(avg) + '٪' : '—'}</div><div class="stat__lbl">متوسط الدقة</div></div>
     </div>
 
     ${top.length ? `<div class="section-title"><h2>أكثر المواضع خطأً</h2><span>بالسورة</span></div>
@@ -763,13 +826,13 @@ async function viewProgress(main) {
     <div class="section-title"><h2>الجلسات</h2><span>${num(sessions.length)} جلسة</span></div>
     ${sessions.length ? `<div class="card" style="overflow:auto">
       <table class="table">
-        <thead><tr><th>التاريخ</th><th>النطاق</th><th>الصفحات</th><th>أخطاء</th><th>الإتقان</th></tr></thead>
+        <thead><tr><th>التاريخ</th><th>النطاق</th><th>الصفحات</th><th>فاتك</th><th>الدقة</th></tr></thead>
         <tbody>
           ${sessions.slice(0, 30).map(s => `<tr>
             <td>${arDate(s.at)}<div class="muted" style="font-size:11px">${arTime(s.at)}</div></td>
             <td>${num(s.from)}${s.to > s.from ? '–' + num(s.to) : ''}</td>
             <td>${num(s.pages)}</td>
-            <td>${num(s.errors.length)}</td>
+            <td>${num(s.missed != null ? s.missed : s.errors.length)}</td>
             <td>${scoreBadge(s.score)}</td>
           </tr>`).join('')}
         </tbody>

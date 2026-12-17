@@ -403,6 +403,25 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
   border-radius: 999px; padding: 3px 10px;
 }
 
+/* ---------- نتيجة التسميع ---------- */
+.heardbar { height: 10px; border-radius: 999px; background: var(--paper-2); overflow: hidden; margin: 14px 0 6px; }
+.heardbar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--green), var(--gold)); }
+.heardbar__legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+.misslist { display: grid; gap: 6px; }
+.missrow {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 12px; border-radius: 12px; font-size: 13px; border: 1px solid var(--line);
+}
+.missrow__where { display: flex; align-items: center; gap: 6px; }
+.missrow__dash { color: var(--muted); }
+.missrow--missed { background: color-mix(in srgb, var(--amber) 12%, transparent); border-color: color-mix(in srgb, var(--amber) 32%, transparent); }
+.missrow--missed .missrow__n { color: var(--amber); font-weight: 700; white-space: nowrap; }
+.missrow--missed .ayahnum { color: var(--amber); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--amber) 45%, transparent) inset; }
+[data-theme="night"] .missrow--missed .ayahnum { background: color-mix(in srgb, var(--amber) 12%, transparent); }
+.missrow--marked { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 25%, transparent); }
+.missrow--marked .missrow__n { color: var(--danger); font-weight: 700; white-space: nowrap; }
+
 .weakrow { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .weakrow:last-child { border-bottom: 0; }
 .weakrow__name { font-size: 13px; font-weight: 600; min-width: 120px; }
