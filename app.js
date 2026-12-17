@@ -625,7 +625,8 @@ async function viewSession(main) {
       const live = state.listening;
       bar.innerHTML = `<button class="btn${live ? ' btn--live' : ''}" id="listenBtn">${icon('mic')}<span>${live ? 'أوقف الاستماع' : 'استمع لتسميعي'}</span></button>
         <button class="btn btn--ghost" id="revealBtn">${icon('check')} أظهر الصفحة</button>
-        <span class="actionbar__hint" id="listenHint"></span>`;
+        <span class="actionbar__hint" id="listenHint"></span>
+        <span class="actionbar__note">قد يرسل المتصفح ما تقرأه إلى خدمة التعرّف على الصوت. وإن لم ترغب في الميكروفون، المس أي كلمة لكشفها.</span>`;
       bar.querySelector('#listenBtn').addEventListener('click', () => { state.listening ? stopListening() : startListening(); });
       bar.querySelector('#revealBtn').addEventListener('click', () => { stopRecognizer(); s.phase = 'review'; draw(); });
       refreshHint();
