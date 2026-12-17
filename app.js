@@ -23,6 +23,7 @@ const state = {
   session: null,
   host: null,
   pageData: null,
+  swipeDir: 0,
 };
 
 const I = {
@@ -54,6 +55,57 @@ function toast(msg) {
   t.classList.add('show');
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ---------- السحب بين الصفحات ----------
+   الاتجاه يتبع المصحف المطبوع: صفحاته من اليمين إلى اليسار، فالصفحة التالية
+   تأتي من جهة اليسار — أي أن السحب إلى اليمين يقدّم الصفحة، والسحب إلى اليسار يرجعها.
+   لا نتدخّل في التمرير الرأسي، ولا نسمح للسحبة أن تصير لمسة كلمة. */
+function attachSwipe(el, { onNext, onPrev }) {
+  if (!el) return;
+  const MIN = 45;   // أقل مسافة أفقية تُحتسب سحبة
+  const SLOP = 10;  // أقل حركة قبل الحكم على اتجاه الإصبع
+  let id = null, x0 = 0, y0 = 0, axis = null, swiped = false, resetT = 0;
+
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; axis = null;
+  });
+
+  el.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (!axis) {
+      if (Math.abs(dx) >= SLOP && Math.abs(dx) > Math.abs(dy) * 1.4) axis = 'x';
+      else if (Math.abs(dy) >= SLOP) axis = 'y';
+      else return;
+    }
+    if (axis !== 'x' || Math.abs(dx) < MIN) return;
+    id = null; axis = null;
+    swiped = true;
+    clearTimeout(resetT);
+    resetT = setTimeout(() => { swiped = false; }, 500);
+    if (dx > 0) onNext(); else onPrev();
+  }, { passive: true });
+
+  const end = () => { id = null; axis = null; };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+
+  // اللمسة التي تُنهي السحبة تُبتلع هنا قبل أن تصل إلى كشف الكلمة أو تعليمها
+  el.addEventListener('click', (e) => {
+    if (!swiped) return;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+}
+
+function markSwipeIn(host) {
+  if (!host || !state.swipeDir) return;
+  const el = host.classList.contains('mushaf') ? host : host.querySelector('.mushaf');
+  if (!el) return;
+  el.classList.add(state.swipeDir > 0 ? 'mushaf--from-left' : 'mushaf--from-right');
+  state.swipeDir = 0;
 }
 
 /* الأرقام تتبع اللغة: هندية في الواجهة العربية (قاعدة ثابتة عند المستخدم) */
@@ -217,6 +269,12 @@ async function viewMushaf(main, pageNo) {
     host.innerHTML = `<div class="errorbox">${err.message}<br><small>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</small></div>`;
     return;
   }
+
+  markSwipeIn(host);
+  attachSwipe(host, {
+    onNext: () => { if (page < PAGES_TOTAL) { state.swipeDir = 1; location.hash = '#/mushaf/' + (page + 1); } },
+    onPrev: () => { if (page > 1) { state.swipeDir = -1; location.hash = '#/mushaf/' + (page - 1); } },
+  });
 
   document.getElementById('jumpBtn').addEventListener('click', () => openJumpSheet(p => { location.hash = '#/mushaf/' + p; }));
   document.getElementById('tasmee3Here').addEventListener('click', () => startSession(page, page));
@@ -425,6 +483,7 @@ async function viewSession(main) {
 
   const draw = () => {
     renderMushaf(host, data, { mode: s.phase === 'recite' ? 'hide' : 'review', interactive: true });
+    markSwipeIn(host);
     host.dataset.interactive = 'true';
     // إعادة تعليم الأخطاء المحفوظة لهذه الصفحة
     host.querySelectorAll('.w').forEach(w => {
@@ -471,6 +530,12 @@ async function viewSession(main) {
       w.classList.add('err');
     }
     document.getElementById('errCount').textContent = num(s.errors.length);
+  });
+
+  // السحب داخل الجلسة يتنقّل بين صفحات نطاقها فقط، والأخطاء والتلميحات محفوظة
+  attachSwipe(host, {
+    onNext: () => { if (s.page < s.to) { state.swipeDir = 1; s.page += 1; viewSession(main); } },
+    onPrev: () => { if (s.page > s.from) { state.swipeDir = -1; s.page -= 1; viewSession(main); } },
   });
 
   draw();
