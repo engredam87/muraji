@@ -3,6 +3,7 @@
    ============================================================ */
 
 :root {
+  color-scheme: light;
   --paper: #f4edda;
   --paper-2: #efe6cf;
   --card: #fffdf6;
@@ -21,27 +22,33 @@
   --amber: #b7791f;
   --shadow: 0 18px 40px -24px rgba(60, 45, 20, .55);
   --radius: 18px;
+  --green-fill: #0e5b45;
+  --on-fill: #ffffff;
   --ui: 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --serif: 'Amiri', 'Times New Roman', serif;
 }
 
 [data-theme="night"] {
-  --paper: #101614;
-  --paper-2: #0b100e;
-  --card: #17201c;
-  --page: #131a16;
-  --ink: #efe6cf;
-  --ink-soft: #c3b9a2;
-  --muted: #8d8471;
-  --green: #2f9c78;
-  --green-2: #24795d;
-  --green-soft: #16302a;
-  --gold: #d5ae5c;
-  --gold-soft: #4a3d22;
-  --line: #2a352f;
-  --danger: #e0786a;
-  --danger-soft: #3a2320;
-  --shadow: 0 18px 40px -24px rgba(0, 0, 0, .8);
+  color-scheme: dark;
+  --paper: #0b100e;
+  --paper-2: #060a09;
+  --card: #18211d;
+  --page: #131b17;
+  --ink: #f4eee2;
+  --ink-soft: #d5ccb8;
+  --muted: #aaa18c;
+  --green: #5ed3a8;
+  --green-2: #14624c;
+  --green-soft: #14312a;
+  --green-fill: #1a7d61;
+  --on-fill: #ffffff;
+  --gold: #e8c47a;
+  --gold-soft: #5a4620;
+  --line: #34423b;
+  --danger: #ff9d8c;
+  --danger-soft: #3d2622;
+  --amber: #f0b95f;
+  --shadow: 0 18px 40px -24px rgba(0, 0, 0, .9);
 }
 
 * { box-sizing: border-box; }
@@ -95,7 +102,7 @@ a { color: inherit; text-decoration: none; }
   transition: background .18s, color .18s;
 }
 .nav a:hover { background: color-mix(in srgb, var(--green) 8%, transparent); }
-.nav a[aria-current="page"] { background: var(--green); color: #fff; }
+.nav a[aria-current="page"] { background: var(--green-fill); color: var(--on-fill); }
 .nav svg { width: 17px; height: 17px; }
 
 .iconbtn {
@@ -122,7 +129,7 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
 .btn {
   border: 0; border-radius: 14px; padding: 13px 22px; font-size: 15px; font-weight: 700;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  background: var(--green); color: #fff; transition: transform .12s, box-shadow .18s, background .18s;
+  background: var(--green-fill); color: var(--on-fill); transition: transform .12s, box-shadow .18s, background .18s;
   box-shadow: 0 12px 24px -14px rgba(10, 67, 51, .9);
 }
 .btn:hover { background: var(--green-2); }
@@ -138,7 +145,7 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
   border: 1px solid var(--line); background: var(--card); color: var(--ink-soft);
   border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600;
 }
-.chip[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+.chip[aria-pressed="true"] { background: var(--green-fill); border-color: var(--green-fill); color: var(--on-fill); }
 
 .seg { display: inline-flex; background: var(--paper-2); border-radius: 999px; padding: 4px; gap: 3px; }
 .seg button {
@@ -427,6 +434,7 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
 .sheet__close { float: left; }
 
 .surah-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 12px; max-height: 46vh; overflow: auto; }
+.surah-list--picker { max-height: 44vh; }
 .surah-list button {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   border: 1px solid var(--line); background: var(--card); border-radius: 10px;
@@ -497,6 +505,8 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
   .hero { border-radius: 20px; }
   .actionbar { position: fixed; inset-inline: 0; bottom: 58px; margin: 0; border-radius: 0; border-inline: 0; }
   .session-main { padding-bottom: 150px; }
+  /* قائمة السور تبقى قصيرة بما يكفي لتظهر أزرار البدء فوق الشريط السفلي */
+  .surah-list--picker { max-height: max(180px, calc(100dvh - 420px)); }
 }
 
 @media (max-width: 420px) {
@@ -506,6 +516,24 @@ main { flex: 1; padding: clamp(16px, 3vw, 32px) clamp(14px, 3vw, 28px) 96px; }
   .stat__num { font-size: 20px; }
   .stat__lbl { font-size: 10.5px; }
 }
+
+/* ---------- تفاصيل الوضع الداكن ---------- */
+[data-theme="night"] .brand__mark { background: linear-gradient(160deg, #1a7d61, #0e5b45); }
+/* أزرار القوائم: المتصفح يجعل نصها أسود افتراضيا، فنضبطه في الوضع الداكن فقط */
+[data-theme="night"] .surah-list button,
+[data-theme="night"] .juz-grid button { color: var(--ink); }
+[data-theme="night"] .mushaf {
+  background: linear-gradient(175deg, #1d2721, #17201b 60%, #131b17);
+  box-shadow: 0 30px 60px -40px rgba(0, 0, 0, .95), 0 1px 0 rgba(255, 255, 255, .05) inset;
+}
+[data-theme="night"] .bottomnav {
+  background: var(--card);
+  box-shadow: 0 -10px 24px -18px rgba(0, 0, 0, .9);
+}
+[data-theme="night"] .actionbar { background: color-mix(in srgb, var(--paper) 96%, transparent); }
+[data-theme="night"] .sheet-backdrop { background: rgba(0, 0, 0, .62); }
+[data-theme="night"] .toast { background: #f4eee2; color: #0b100e; }
+[data-theme="night"] .score-ring::before { border-color: var(--line); }
 
 /* ---------- انتقال الصفحة بالسحب ---------- */
 @keyframes swipeFromLeft { from { transform: translateX(-7%); opacity: .35; } }

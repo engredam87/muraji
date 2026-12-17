@@ -385,7 +385,7 @@ async function viewTasmee3(main, params) {
   };
 
   const renderSurahTab = () => {
-    body.innerHTML = `<div class="surah-list" style="max-height:44vh">${state.chapters.map(c => `
+    body.innerHTML = `<div class="surah-list surah-list--picker">${state.chapters.map(c => `
       <button data-surah="${c.number}"><span>${c.name}</span><small>${num(c.firstPage)}</small></button>`).join('')}</div>`;
     body.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
       body.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
