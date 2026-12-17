@@ -266,7 +266,9 @@ async function viewMushaf(main, pageNo) {
     state.host = host;
     store.set('last', { page, juz: data.juz, at: Date.now() });
   } catch (err) {
-    host.innerHTML = `<div class="errorbox">${err.message}<br><small>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</small></div>`;
+    host.innerHTML = `<div class="errorbox">${err.message}<br><small>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</small>
+      <div style="margin-top:12px"><button class="btn" id="retryPage">${icon('refresh')} إعادة المحاولة</button></div></div>`;
+    host.querySelector('#retryPage').addEventListener('click', () => viewMushaf(main, page));
     return;
   }
 
@@ -306,14 +308,23 @@ async function openJumpSheet(onPick) {
   const body = backdrop.querySelector('#sheetBody');
   const tabs = [...backdrop.querySelectorAll('.seg button')];
 
+  const sheetFail = (err, retry) => {
+    body.innerHTML = `<div class="errorbox">${err.message}<br><small>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</small>
+      <div style="margin-top:12px"><button class="btn" id="retrySheet">${icon('refresh')} إعادة المحاولة</button></div></div>`;
+    body.querySelector('#retrySheet').addEventListener('click', retry);
+  };
   const renderSurah = async () => {
-    if (!state.chapters) state.chapters = await getChapters();
+    try {
+      if (!state.chapters) state.chapters = await getChapters();
+    } catch (err) { sheetFail(err, renderSurah); return; }
     body.innerHTML = `<div class="surah-list">${state.chapters.map(c => `
       <button data-page="${c.firstPage}"><span>${c.name}</span><small>${num(c.firstPage)}</small></button>`).join('')}</div>`;
     body.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { close(); onPick(Number(b.dataset.page)); }));
   };
   const renderJuz = async () => {
-    const pages = await getJuzStartPages();
+    let pages;
+    try { pages = await getJuzStartPages(); }
+    catch (err) { sheetFail(err, renderJuz); return; }
     body.innerHTML = `<div class="juz-grid">${Array.from({ length: 30 }, (_, i) => `
       <button data-page="${pages[i]}">${num(i + 1)}</button>`).join('')}</div>`;
     body.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { close(); onPick(Number(b.dataset.page)); }));
@@ -338,7 +349,6 @@ async function openJumpSheet(onPick) {
 
 /* ---------- إعداد التسميع ---------- */
 async function viewTasmee3(main, params) {
-  if (!state.chapters) state.chapters = await getChapters();
   const by = params.get('by') || 'surah';
 
   main.innerHTML = `<div class="wrap wrap--narrow">
@@ -350,7 +360,7 @@ async function viewTasmee3(main, params) {
         <button data-tab="juz" aria-pressed="${by === 'juz'}">جزء</button>
         <button data-tab="page" aria-pressed="${by === 'page'}">صفحة</button>
       </div>
-      <div id="setupBody" style="margin-top:16px"></div>
+      <div id="setupBody" style="margin-top:16px"><div class="loader"><div class="spinner"></div>جارٍ تحميل السور…</div></div>
       <div class="range-summary" id="rangeSummary" hidden></div>
       <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn" id="startBtn" disabled>${icon('play')} ابدأ التسميع</button>
@@ -423,6 +433,14 @@ async function viewTasmee3(main, params) {
     range = null; startBtn.disabled = true; summary.hidden = true;
     renderers[t.dataset.tab]();
   }));
+  try {
+    if (!state.chapters) state.chapters = await getChapters();
+  } catch (err) {
+    body.innerHTML = `<div class="errorbox">${err.message}<br><small>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</small>
+      <div style="margin-top:12px"><button class="btn" id="retryChapters">${icon('refresh')} إعادة المحاولة</button></div></div>`;
+    body.querySelector('#retryChapters').addEventListener('click', () => viewTasmee3(main, params));
+    return;
+  }
   renderers[by]();
 
   startBtn.addEventListener('click', () => {
@@ -604,7 +622,19 @@ function surahName(num) {
 
 /* ---------- التقدّم ---------- */
 async function viewProgress(main) {
-  if (!state.chapters) state.chapters = await getChapters();
+  main.innerHTML = `<div class="wrap">
+    <h2 style="font-family:var(--serif);font-size:26px;margin:0 0 14px">تقدّمي</h2>
+    <div id="progressBody"><div class="loader"><div class="spinner"></div>جارٍ التحميل…</div></div>
+  </div>`;
+  const body = document.getElementById('progressBody');
+  try {
+    if (!state.chapters) state.chapters = await getChapters();
+  } catch (err) {
+    body.innerHTML = `<div class="errorbox">${err.message}<br><small>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</small>
+      <div style="margin-top:12px"><button class="btn" id="retryProgress">${icon('refresh')} إعادة المحاولة</button></div></div>`;
+    body.querySelector('#retryProgress').addEventListener('click', () => viewProgress(main));
+    return;
+  }
   const sessions = store.get('sessions', []);
   const pages = new Set();
   const bySurah = new Map();
@@ -618,9 +648,7 @@ async function viewProgress(main) {
   const avg = sessions.length ? Math.round(sessions.reduce((a, s) => a + s.score, 0) / sessions.length) : 0;
   const top = [...bySurah.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
 
-  main.innerHTML = `<div class="wrap">
-    <h2 style="font-family:var(--serif);font-size:26px;margin:0 0 14px">تقدّمي</h2>
-    <div class="grid grid--3">
+  body.innerHTML = `<div class="grid grid--3">
       <div class="card stat"><div class="stat__num">${num(sessions.length)}</div><div class="stat__lbl">جلسة</div></div>
       <div class="card stat"><div class="stat__num">${num(pages.size)}</div><div class="stat__lbl">صفحة</div></div>
       <div class="card stat"><div class="stat__num">${sessions.length ? num(avg) + '٪' : '—'}</div><div class="stat__lbl">متوسط الإتقان</div></div>
@@ -648,8 +676,7 @@ async function viewProgress(main) {
         </tbody>
       </table>
     </div>` : `<div class="card empty">${icon('chart')}<div>لا جلسات بعد. ابدأ أول تسميع.</div>
-      <div style="margin-top:14px"><a class="btn" href="#/tasmee3">ابدأ تسميع</a></div></div>`}
-  </div>`;
+      <div style="margin-top:14px"><a class="btn" href="#/tasmee3">ابدأ تسميع</a></div></div>`}`;
 }
 
 /* ---------- التوجيه ---------- */

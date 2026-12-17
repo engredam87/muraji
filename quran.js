@@ -45,7 +45,7 @@ export function getChapters() {
       lastPage: c.pages[1],
       place: c.revelation_place,
       bismillah: c.bismillah_pre,
-    })));
+    }))).catch(err => { chaptersPromise = null; throw err; });
   }
   return chaptersPromise;
 }
@@ -61,7 +61,7 @@ export function getJuzs() {
           number: j.juz_number,
           firstVerse: Object.entries(j.verse_mapping)[0][0] + ':' + String(j.verse_mapping[Object.keys(j.verse_mapping)[0]]).split('-')[0],
         }));
-    });
+    }).catch(err => { juzPromise = null; throw err; });
   }
   return juzPromise;
 }
@@ -69,7 +69,9 @@ export function getJuzs() {
 /* نص البسملة يُجلب أيضًا من المصدر (الآية ١:١) ولا يُكتب في الكود */
 export function getBasmala() {
   if (!basmalaPromise) {
-    basmalaPromise = fetchJSON('/verses/by_key/1:1?fields=text_uthmani').then(d => d.verse.text_uthmani);
+    basmalaPromise = fetchJSON('/verses/by_key/1:1?fields=text_uthmani')
+      .then(d => d.verse.text_uthmani)
+      .catch(err => { basmalaPromise = null; throw err; });
   }
   return basmalaPromise;
 }
@@ -97,13 +99,14 @@ export function loadPageFont(page) {
 let juzPagesPromise = null;
 export function getJuzStartPages() {
   if (!juzPagesPromise) {
-    juzPagesPromise = getJuzs().then(juzs => Promise.all(juzs.map(async j => {
-      const entry = Object.entries(j.verse_mapping)[0];
-      const surah = entry[0];
-      const ayah = String(entry[1]).split('-')[0];
-      const data = await fetchJSON(`/verses/by_key/${surah}:${ayah}?fields=page_number`);
-      return data.verse.page_number;
-    })));
+    juzPagesPromise = getJuzs()
+      .then(juzs => Promise.all(juzs.map(async j => {
+        // أول آية في الجزء جاهزة من فهرس الأجزاء ("سورة:آية")، ونطلب رقم صفحتها فقط
+        const [surah, ayah] = String(j.firstVerse).split(':');
+        const data = await fetchJSON(`/verses/by_key/${surah}:${ayah}?fields=page_number`);
+        return data.verse.page_number;
+      })))
+      .catch(err => { juzPagesPromise = null; throw err; });
   }
   return juzPagesPromise;
 }
@@ -118,7 +121,7 @@ export function pageToJuz(page) {
 export async function getPage(pageNumber) {
   const n = Math.min(PAGES_TOTAL, Math.max(1, Number(pageNumber) || 1));
   if (pageCache.has(n)) return pageCache.get(n);
-  const promise = loadPage(n);
+  const promise = loadPage(n).catch(err => { pageCache.delete(n); throw err; });
   pageCache.set(n, promise);
   return promise;
 }
