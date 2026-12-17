@@ -56,6 +56,9 @@ function toast(msg) {
   toast._t = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
+/* الأرقام تتبع اللغة: هندية في الواجهة العربية (قاعدة ثابتة عند المستخدم) */
+const num = (v) => toArabicDigits(v);
+
 const arDate = (ts) => new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long' }).format(new Date(ts));
 const arTime = (ts) => new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit' }).format(new Date(ts));
 
@@ -67,7 +70,7 @@ function savePrefs() { store.set('prefs', state.prefs); applyTheme(); }
 
 function scoreBadge(score) {
   const cls = score >= 90 ? 'good' : score >= 70 ? 'mid' : 'bad';
-  return `<span class="badge badge--${cls}">${toArabicDigits(score)}٪</span>`;
+  return `<span class="badge badge--${cls}">${num(score)}٪</span>`;
 }
 
 /* ---------- الهيكل ---------- */
@@ -131,16 +134,16 @@ async function viewHome(main) {
       </section>
 
       <div class="grid grid--3">
-        <div class="card stat"><div class="stat__num">${toArabicDigits(sessions.length)}</div><div class="stat__lbl">جلسة تسميع</div></div>
-        <div class="card stat"><div class="stat__num">${toArabicDigits(pages.size)}</div><div class="stat__lbl">صفحة راجعتها</div></div>
-        <div class="card stat"><div class="stat__num">${sessions.length ? toArabicDigits(avg) + '٪' : '—'}</div><div class="stat__lbl">متوسط الإتقان</div></div>
+        <div class="card stat"><div class="stat__num">${num(sessions.length)}</div><div class="stat__lbl">جلسة تسميع</div></div>
+        <div class="card stat"><div class="stat__num">${num(pages.size)}</div><div class="stat__lbl">صفحة راجعتها</div></div>
+        <div class="card stat"><div class="stat__num">${sessions.length ? num(avg) + '٪' : '—'}</div><div class="stat__lbl">متوسط الإتقان</div></div>
       </div>
 
       ${last ? `
       <div class="section-title"><h2>متابعة</h2><span>آخر موضع وقفت عنده</span></div>
       <div class="card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
         <div style="flex:1;min-width:180px">
-          <b>صفحة ${toArabicDigits(last.page)}</b>
+          <b>صفحة ${num(last.page)}</b>
           <div class="muted">${last.at ? arDate(last.at) : ''}</div>
         </div>
         <a class="btn btn--sm" href="#/mushaf/${last.page}">افتح الصفحة</a>
@@ -187,7 +190,7 @@ function mushafToolbar(page, total) {
     <div class="mushaf-bar">
       <div class="mushaf-bar__group">
         <a class="iconbtn" href="#/mushaf/${Math.max(1, page - 1)}" aria-label="الصفحة السابقة" ${page <= 1 ? 'style="opacity:.4;pointer-events:none"' : ''}>${icon('right')}</a>
-        <span class="page-pill">صفحة ${toArabicDigits(page)} / ${toArabicDigits(total)}</span>
+        <span class="page-pill">صفحة ${num(page)} / ${num(total)}</span>
         <a class="iconbtn" href="#/mushaf/${Math.min(total, page + 1)}" aria-label="الصفحة التالية" ${page >= total ? 'style="opacity:.4;pointer-events:none"' : ''}>${icon('left')}</a>
       </div>
       <div class="mushaf-bar__group">
@@ -248,13 +251,13 @@ async function openJumpSheet(onPick) {
   const renderSurah = async () => {
     if (!state.chapters) state.chapters = await getChapters();
     body.innerHTML = `<div class="surah-list">${state.chapters.map(c => `
-      <button data-page="${c.firstPage}"><span>${c.name}</span><small>${toArabicDigits(c.firstPage)}</small></button>`).join('')}</div>`;
+      <button data-page="${c.firstPage}"><span>${c.name}</span><small>${num(c.firstPage)}</small></button>`).join('')}</div>`;
     body.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { close(); onPick(Number(b.dataset.page)); }));
   };
   const renderJuz = async () => {
     const pages = await getJuzStartPages();
     body.innerHTML = `<div class="juz-grid">${Array.from({ length: 30 }, (_, i) => `
-      <button data-page="${pages[i]}">${toArabicDigits(i + 1)}</button>`).join('')}</div>`;
+      <button data-page="${pages[i]}">${num(i + 1)}</button>`).join('')}</div>`;
     body.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { close(); onPick(Number(b.dataset.page)); }));
   };
   const renderPage = () => {
@@ -308,14 +311,14 @@ async function viewTasmee3(main, params) {
     const pages = to - from + 1;
     const first = state.chapters.find(c => from >= c.firstPage && from <= c.lastPage);
     summary.hidden = false;
-    summary.innerHTML = `<span>${first ? first.name + ' • ' : ''}صفحة ${toArabicDigits(from)}${to > from ? ' إلى ' + toArabicDigits(to) : ''}</span>
-      <span>${toArabicDigits(pages)} ${pages === 1 ? 'صفحة' : 'صفحات'}</span>`;
+    summary.innerHTML = `<span>${first ? first.name + ' • ' : ''}صفحة ${num(from)}${to > from ? ' إلى ' + num(to) : ''}</span>
+      <span>${num(pages)} ${pages === 1 ? 'صفحة' : 'صفحات'}</span>`;
     startBtn.disabled = false;
   };
 
   const renderSurahTab = () => {
     body.innerHTML = `<div class="surah-list" style="max-height:44vh">${state.chapters.map(c => `
-      <button data-surah="${c.number}"><span>${c.name}</span><small>${toArabicDigits(c.firstPage)}</small></button>`).join('')}</div>`;
+      <button data-surah="${c.number}"><span>${c.name}</span><small>${num(c.firstPage)}</small></button>`).join('')}</div>`;
     body.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
       body.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       const c = state.chapters.find(x => x.number === Number(b.dataset.surah));
@@ -328,7 +331,7 @@ async function viewTasmee3(main, params) {
   const renderJuzTab = async () => {
     body.innerHTML = `<div class="loader"><div class="spinner"></div>جارٍ التحميل…</div>`;
     const pages = await getJuzStartPages();
-    body.innerHTML = `<div class="juz-grid">${pages.map((p, i) => `<button data-i="${i}">${toArabicDigits(i + 1)}</button>`).join('')}</div>`;
+    body.innerHTML = `<div class="juz-grid">${pages.map((p, i) => `<button data-i="${i}">${num(i + 1)}</button>`).join('')}</div>`;
     body.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
       body.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       const i = Number(b.dataset.i);
@@ -393,12 +396,12 @@ async function viewSession(main) {
 
   main.innerHTML = `<div class="wrap wrap--narrow session-main">
     <div class="session-head">
-      <div class="session-head__title">صفحة ${toArabicDigits(s.page)}
-        <small>${s.to > s.from ? `صفحة ${toArabicDigits(pageIndex)} من ${toArabicDigits(pagesTotal)}` : 'جلسة صفحة واحدة'}</small>
+      <div class="session-head__title">صفحة ${num(s.page)}
+        <small>${s.to > s.from ? `صفحة ${num(pageIndex)} من ${num(pagesTotal)}` : 'جلسة صفحة واحدة'}</small>
       </div>
       <div class="counters">
-        <span class="counter counter--hint">تلميحات <b id="hintCount">${toArabicDigits(s.hints)}</b></span>
-        <span class="counter counter--err">أخطاء <b id="errCount">${toArabicDigits(s.errors.length)}</b></span>
+        <span class="counter counter--hint">تلميحات <b id="hintCount">${num(s.hints)}</b></span>
+        <span class="counter counter--err">أخطاء <b id="errCount">${num(s.errors.length)}</b></span>
       </div>
     </div>
     <div class="progressbar" style="margin-bottom:12px"><i style="width:${(pageIndex / pagesTotal) * 100}%"></i></div>
@@ -457,7 +460,7 @@ async function viewSession(main) {
     if (s.phase === 'recite') {
       if (!w.classList.contains('peek')) {
         w.classList.add('peek');
-        if (!s.hintSet.has(key)) { s.hintSet.add(key); s.hints += 1; document.getElementById('hintCount').textContent = toArabicDigits(s.hints); }
+        if (!s.hintSet.has(key)) { s.hintSet.add(key); s.hints += 1; document.getElementById('hintCount').textContent = num(s.hints); }
       }
       return;
     }
@@ -467,7 +470,7 @@ async function viewSession(main) {
       s.errors.push({ key, vk: w.dataset.vk, page: s.page, text: w.title || '' });
       w.classList.add('err');
     }
-    document.getElementById('errCount').textContent = toArabicDigits(s.errors.length);
+    document.getElementById('errCount').textContent = num(s.errors.length);
   });
 
   draw();
@@ -500,18 +503,25 @@ function finishSession(main) {
 
   main.innerHTML = `<div class="wrap wrap--narrow">
     <div class="card result">
-      <div class="score-ring" style="--score:${score}"><b>${toArabicDigits(score)}٪</b><span>إتقان</span></div>
+      <div class="score-ring" style="--score:${score}"><b>${num(score)}٪</b><span>إتقان</span></div>
       <h2>تمّ التسميع</h2>
       <p class="muted" style="margin:0 0 6px">
-        ${toArabicDigits(record.pages)} ${record.pages === 1 ? 'صفحة' : 'صفحات'} •
-        ${toArabicDigits(record.words)} كلمة •
-        ${toArabicDigits(record.errors.length)} خطأ •
-        ${toArabicDigits(record.hints)} تلميح
+        ${num(record.pages)} ${record.pages === 1 ? 'صفحة' : 'صفحات'} •
+        ${num(record.words)} كلمة •
+        ${num(record.errors.length)} خطأ •
+        ${num(record.hints)} تلميح
       </p>
       ${byVerse.size ? `<div class="mistakes">
         <div class="muted" style="margin-bottom:8px">المواضع التي تحتاج مراجعة</div>
         ${[...byVerse.entries()].sort((a, b) => b[1] - a[1]).map(([vk, n]) => `
-          <div class="mistakes__item"><span>الآية ${toArabicDigits(vk.split(':')[1])} — سورة ${surahName(vk.split(':')[0])}</span><span>${toArabicDigits(n)}</span></div>`).join('')}
+          <div class="mistakes__item">
+            <span class="mistakes__where">سورة ${surahName(vk.split(':')[0])}
+              <span class="mistakes__dash">—</span>
+              <span class="mistakes__ayahlbl">الآية</span>
+              <b class="ayahnum">${num(vk.split(':')[1])}</b>
+            </span>
+            <span class="mistakes__n">${num(n)} ${n === 1 ? 'كلمة' : 'كلمات'}</span>
+          </div>`).join('')}
       </div>` : '<p class="muted" style="margin-top:10px">لا أخطاء مسجّلة. أحسنت.</p>'}
       <div style="display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap">
         <a class="btn" href="#/tasmee3">${icon('mic')} جلسة جديدة</a>
@@ -529,6 +539,7 @@ function surahName(num) {
 
 /* ---------- التقدّم ---------- */
 async function viewProgress(main) {
+  if (!state.chapters) state.chapters = await getChapters();
   const sessions = store.get('sessions', []);
   const pages = new Set();
   const bySurah = new Map();
@@ -545,25 +556,28 @@ async function viewProgress(main) {
   main.innerHTML = `<div class="wrap">
     <h2 style="font-family:var(--serif);font-size:26px;margin:0 0 14px">تقدّمي</h2>
     <div class="grid grid--3">
-      <div class="card stat"><div class="stat__num">${toArabicDigits(sessions.length)}</div><div class="stat__lbl">جلسة</div></div>
-      <div class="card stat"><div class="stat__num">${toArabicDigits(pages.size)}</div><div class="stat__lbl">صفحة</div></div>
-      <div class="card stat"><div class="stat__num">${sessions.length ? toArabicDigits(avg) + '٪' : '—'}</div><div class="stat__lbl">متوسط الإتقان</div></div>
+      <div class="card stat"><div class="stat__num">${num(sessions.length)}</div><div class="stat__lbl">جلسة</div></div>
+      <div class="card stat"><div class="stat__num">${num(pages.size)}</div><div class="stat__lbl">صفحة</div></div>
+      <div class="card stat"><div class="stat__num">${sessions.length ? num(avg) + '٪' : '—'}</div><div class="stat__lbl">متوسط الإتقان</div></div>
     </div>
 
-    ${top.length ? `<div class="section-title"><h2>أكثر المواضع خطأً</h2></div>
-      <div class="card">${top.map(([sn, n]) => `<div class="mistakes__item" style="background:var(--card);border-color:var(--line)">
-        <span style="color:var(--ink)">سورة ${surahName(sn)}</span><span>${toArabicDigits(n)}</span></div>`).join('')}</div>` : ''}
+    ${top.length ? `<div class="section-title"><h2>أكثر المواضع خطأً</h2><span>بالسورة</span></div>
+      <div class="card">${top.map(([sn, n]) => `<div class="weakrow">
+        <span class="weakrow__name">سورة ${surahName(sn)}</span>
+        <span class="weakrow__bar"><i style="width:${Math.max(8, Math.round((n / top[0][1]) * 100))}%"></i></span>
+        <span class="weakrow__count">${num(n)} ${n === 1 ? 'خطأ' : 'أخطاء'}</span>
+      </div>`).join('')}</div>` : ''}
 
-    <div class="section-title"><h2>الجلسات</h2><span>${toArabicDigits(sessions.length)} جلسة</span></div>
+    <div class="section-title"><h2>الجلسات</h2><span>${num(sessions.length)} جلسة</span></div>
     ${sessions.length ? `<div class="card" style="overflow:auto">
       <table class="table">
         <thead><tr><th>التاريخ</th><th>النطاق</th><th>الصفحات</th><th>أخطاء</th><th>الإتقان</th></tr></thead>
         <tbody>
           ${sessions.slice(0, 30).map(s => `<tr>
             <td>${arDate(s.at)}<div class="muted" style="font-size:11px">${arTime(s.at)}</div></td>
-            <td>${toArabicDigits(s.from)}${s.to > s.from ? '–' + toArabicDigits(s.to) : ''}</td>
-            <td>${toArabicDigits(s.pages)}</td>
-            <td>${toArabicDigits(s.errors.length)}</td>
+            <td>${num(s.from)}${s.to > s.from ? '–' + num(s.to) : ''}</td>
+            <td>${num(s.pages)}</td>
+            <td>${num(s.errors.length)}</td>
             <td>${scoreBadge(s.score)}</td>
           </tr>`).join('')}
         </tbody>
