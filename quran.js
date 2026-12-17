@@ -304,7 +304,12 @@ export function fitPage(host, page) {
   const size = Math.max(10, Math.min(byWidth, byHeight));
   host.style.setProperty('--fs', size.toFixed(2) + 'px');
 
-  for (const r of rows) {
-    r.classList.toggle('mrow--center', r.scrollWidth / width < 0.42);
-  }
+  const all = [...host.querySelectorAll('.mrow')];
+  rows.forEach((r, i) => {
+    const next = all[all.indexOf(r) + 1];
+    const endsSurah = !next || next.classList.contains('mrow--band') || next.classList.contains('mrow--basmala');
+    const isLast = i === rows.length - 1;
+    const short = r.scrollWidth / width < 0.42;
+    r.classList.toggle('mrow--center', isLast || endsSurah || short);
+  });
 }
